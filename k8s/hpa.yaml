@@ -1,0 +1,55 @@
+# ============================================================
+# Horizontal Pod Autoscaler (HPA)
+# ============================================================
+# HPA automatically scales the number of pods based on metrics.
+# When CPU usage exceeds the target, K8s adds more pods.
+# When it drops, K8s removes pods (down to minReplicas).
+#
+# This is APPLICATION-LEVEL scaling (more pods).
+# For NODE-LEVEL scaling (more EC2 instances), you'd use
+# Cluster Autoscaler or Karpenter.
+#
+# To test: hit the /load endpoint repeatedly and watch pods scale up
+#   kubectl get hpa -n sample-app --watch
+
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: sample-app
+  namespace: sample-app
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: sample-app
+  
+  minReplicas: 2   # Never go below 2 pods
+  maxReplicas: 10  # Never exceed 10 pods
+  
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70  # Scale up when avg CPU > 70%
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80  # Scale up when avg memory > 80%
+  
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30   # Wait 30s before scaling up again
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60  # Add max 2 pods per minute
+    scaleDown:
+      stabilizationWindowSeconds: 300  # Wait 5min before scaling down (avoid flapping)
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60  # Remove max 1 pod per minute

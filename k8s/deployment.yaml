@@ -1,0 +1,86 @@
+# ============================================================
+# Deployment
+# ============================================================
+# A Deployment tells Kubernetes:
+# - WHAT container to run (image)
+# - HOW MANY copies (replicas)
+# - WHAT RESOURCES each copy gets (CPU, memory)
+# - HOW TO CHECK if it's healthy (probes)
+# - HOW TO UPDATE (rolling update strategy)
+#
+# Kubernetes ensures the desired state is always maintained.
+# If a pod crashes, it's automatically restarted.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app
+  namespace: sample-app
+  labels:
+    app: sample-app
+spec:
+  replicas: 3  # Run 3 copies of our app
+  
+  # How K8s finds pods that belong to this deployment
+  selector:
+    matchLabels:
+      app: sample-app
+
+  # Rolling update strategy: update pods gradually, not all at once
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # Allow 1 extra pod during update
+      maxUnavailable: 0  # Never have fewer than desired pods
+
+  template:
+    metadata:
+      labels:
+        app: sample-app
+    spec:
+      containers:
+        - name: app
+          # Replace <ACCOUNT_ID> and <REGION> with your values
+          # Or use the deploy.sh script which does this automatically
+          image: <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/eks-learning-dev-app:latest
+          
+          ports:
+            - containerPort: 3000
+          
+          # Environment variables
+          env:
+            - name: PORT
+              value: "3000"
+            - name: APP_VERSION
+              value: "1.0.0"
+          
+          # Resource requests and limits
+          # Requests = guaranteed minimum resources
+          # Limits = maximum resources (pod gets killed if exceeded)
+          resources:
+            requests:
+              cpu: "100m"      # 0.1 CPU cores
+              memory: "128Mi"  # 128 MB RAM
+            limits:
+              cpu: "500m"      # 0.5 CPU cores max
+              memory: "256Mi"  # 256 MB RAM max
+
+          # Liveness probe: Is the container alive?
+          # If this fails, K8s restarts the container
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # Readiness probe: Is the container ready to receive traffic?
+          # If this fails, K8s removes it from the Service (no traffic sent)
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3

@@ -1,0 +1,33 @@
+# ============================================================
+# Service
+# ============================================================
+# A Service provides a stable network endpoint for your pods.
+# Pods are ephemeral (they come and go), but a Service gives
+# them a consistent DNS name and load balances across them.
+#
+# Types:
+# - ClusterIP (default): Internal only, other pods can reach it
+# - NodePort: Exposes on each node's IP at a static port
+# - LoadBalancer: Creates an external AWS ELB/NLB
+#
+# We use LoadBalancer here for direct external access.
+# In production, you'd typically use an Ingress controller instead.
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app
+  namespace: sample-app
+  labels:
+    app: sample-app
+  annotations:
+    # Tell AWS to create a Network Load Balancer (faster, cheaper than ALB)
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+spec:
+  type: LoadBalancer
+  selector:
+    app: sample-app  # Route traffic to pods with this label
+  ports:
+    - protocol: TCP
+      port: 80         # External port (what users hit)
+      targetPort: 3000 # Container port (where app listens)

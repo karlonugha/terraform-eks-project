@@ -1,0 +1,8 @@
+# Namespace isolates our app resources from other workloads
+# Think of it as a virtual cluster within the cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sample-app
+  labels:
+    app: sample-app
